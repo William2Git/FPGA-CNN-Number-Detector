@@ -6,6 +6,8 @@ ROOT = Path(__file__).resolve().parent
 def read_mif(name, count, bits, signed=False):
     text = (ROOT / name).read_text()
     entries = {int(a): int(v, 16) for a, v in re.findall(r'^\s*(\d+)\s*:\s*([0-9A-Fa-f]+)\s*;', text, re.M)}
+    # beginning of a line, optional whitespace, address, colon, hexadecimal value, semicolon...
+
     if set(entries) != set(range(count)):
         raise ValueError(f'{name}: missing or unexpected addresses')
     values = [entries[i] for i in range(count)]
@@ -24,6 +26,7 @@ for f in range(4):
         row = []
         for c in range(6):
             total = params[36+f] << 8
+            #calculation logic
             for kr in range(3):
                 for kc in range(3):
                     total += image[(r+kr)*8+c+kc] * params[f*9+kr*3+kc]

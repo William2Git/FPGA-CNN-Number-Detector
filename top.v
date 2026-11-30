@@ -155,7 +155,40 @@ module top(SW, LEDR, HEX0, KEY, CLOCK_50);
 	
 	
 	//instantiate fully connected module
-	
-	
+	wire fc_enable;
+	wire fc_finished;
+	wire fc_weights_ready;
+
+	wire [3:0] prediction;
+	wire [399:0] fc_scores;
+
+	assign fc_enable = (conv_counter == 4);
+	fc fc1(.CLOCK_50(CLOCK_50),
+			.reset_n(KEY[0]),
+			.enable(fc_enable),
+			.flattened(flatten),
+			.prediction(prediction),
+			.finished(fc_finished),
+			.weights_ready(fc_weights_ready),
+			.scores_out(fc_scores));
+
+reg [6:0] hex_digit;
+always @(*) begin
+    case (prediction)
+        0: hex_digit = 7'b1000000;
+        1: hex_digit = 7'b1111001;
+        2: hex_digit = 7'b0100100;
+        3: hex_digit = 7'b0110000;
+        4: hex_digit = 7'b0011001;
+        5: hex_digit = 7'b0010010;
+        6: hex_digit = 7'b0000010;
+        7: hex_digit = 7'b1111000;
+        8: hex_digit = 7'b0000000;
+        9: hex_digit = 7'b0010000;
+        default: hex_digit = 7'b1111111;
+    endcase
+end
+
+assign HEX0 = (KEY[0] && fc_finished) ? hex_digit : 7'b1111111;
 
 endmodule
