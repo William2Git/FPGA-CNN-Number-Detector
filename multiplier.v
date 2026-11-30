@@ -25,14 +25,14 @@ module multiplier(A, B, product,result);
     //And gate logic from class
     generate
         for (i = 0; i < 16; i = i + 1)//calculate all partial sums
-        begin
+        begin: shift
            assign pp[i] = B[i] ? (A_ext << i) : 32'b0;//shift by i to the left to be placed correctly
         end
     endgenerate
     //16 rows -> 8 sums
     generate
         for (i = 0; i < 8; i = i + 1) 
-        begin
+        begin: add
             if (i == 7) //last 2 rows, last row is negative
             begin
                 // B[15] is negative 
@@ -64,7 +64,7 @@ module multiplier(A, B, product,result);
     //8 sums -> 4 sums
     generate
         for (i = 0; i < 4; i = i + 1) 
-        begin
+        begin: add2
 
             carry_skip32 adder (
                 .A(stage1[2*i]),
@@ -80,7 +80,7 @@ module multiplier(A, B, product,result);
     //4 sums -> 2 sums
     generate
         for (i = 0; i < 2; i = i + 1)
-        begin
+        begin: add3
 
             carry_skip32 adder (
                 .A(stage2[2*i]),

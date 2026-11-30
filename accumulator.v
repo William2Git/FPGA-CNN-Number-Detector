@@ -12,7 +12,7 @@ module accumrelu(products, bias, out, result);
     //cut and save 1d array products into seperated signed numbers to be added
     generate
         for (i = 0; i < 9; i = i + 1)
-        begin
+        begin: extend
             assign p[i] = $signed(products[i*32 +: 32]); //starting from i*32 until the width is 32 bits, then sign extend to 36 bits
         end
     endgenerate
@@ -20,7 +20,7 @@ module accumrelu(products, bias, out, result);
     // 10->5
     generate
         for(k = 0; k < 5; k = k + 1)
-        begin
+        begin: add
                 carry_skip36 adder (
                     .A(p[2*k]),
                     .B(p[2*k+1]),
@@ -33,7 +33,7 @@ module accumrelu(products, bias, out, result);
     // 5->3
     generate
         for(k = 0; k < 2; k = k + 1)
-        begin
+        begin: add2
                 carry_skip36 adder (
                     .A(stage1[2*k]),
                     .B(stage1[2*k+1]),
@@ -47,7 +47,7 @@ module accumrelu(products, bias, out, result);
     //3->2
     generate
         for(k = 0; k < 1; k = k + 1)
-        begin
+        begin: add3
                 carry_skip36 adder (
                     .A(stage2[2*k]),
                     .B(stage2[2*k+1]),

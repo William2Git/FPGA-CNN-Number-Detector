@@ -16,9 +16,7 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
 
     reg [2:0] state;
 
-    // ==========================================
-    // 1. EXTRACT WEIGHTS AND BIASES FROM ROM
-    // ==========================================
+//1. Extract weights and rom
 
     reg [8:0] load_counter;
     wire [8:0] weight_addr;
@@ -35,9 +33,7 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
         .q(weights_data)
     );
 
-    // ==========================================
-    // 2. PERFORM 36 MULTIPLICATIONS IN PARALLEL
-    // ==========================================
+//2. Perform 36 multiplications
 
     reg [575:0] features; //36*16 bits
     reg [3:0] digit; //0-9
@@ -46,25 +42,20 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
     wire [1151:0] products; //36*36
 
     assign weight_base = digit * 36; //weight's index, so not dealing with 16 bits thing, 36 weights per digit
-
     genvar i;
-
     generate
         for (i = 0; i < 36; i = i + 1)
-        begin
+        begin: multipliers
             multiplier mul (
                 .A(features[i*16 +: 16]),
                 .B(weights[weight_base+i]), //0-36 weights for first digit, 37-72 ... each set of weights
                 .product(products[i*32 +: 32]), //save each output in a 32 bit space in the products
                 .result()
             );
-
         end
     endgenerate
 
-    // ==========================================
-    // 3. FOUR PARALLEL ADDER TREES
-    // ==========================================
+//3. 4 parallel adder trees
 
     wire signed [15:0] selected_bias;
     wire signed [31:0] extended_bias;
@@ -80,7 +71,7 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
 
     generate
         for (j = 0; j < 4; j = j + 1)
-        begin
+        begin: trees
             accumrelu tree(
                 .products(products[j*288 +: 288]), //add the 9 32 bits product
                 .bias((j == 0) ? tree_bias : 32'sd0), //bias 0 or nonzero only when j==0 so only added once
@@ -90,9 +81,7 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
         end
     endgenerate
 
-    // ==========================================
-    // 4. COMBINE ALL FOUR PARTIAL SUMS
-    // ==========================================
+//4. combine partial sums
 
     wire signed [39:0] sum01;
     wire signed [39:0] sum23;
@@ -103,9 +92,7 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
 
     assign final_sum = sum01 + sum23;
 
-    // ==========================================
-    // 5. SCORE REGISTERS AND COMPARISON
-    // ==========================================
+//5. score register and comparing max
 
     reg signed [39:0] scores [0:9];
 
@@ -134,14 +121,12 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
 
     generate
         for (s = 0; s < 10; s = s + 1)
-        begin
+        begin: scored
             assign scores_out[s*40 +: 40] = scores[s];
         end
     endgenerate
 
-    // ==========================================
-    // 6. FINITE STATE MACHINE
-    // ==========================================
+//6.FSM
 
     integer r;
 
