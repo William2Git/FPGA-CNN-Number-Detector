@@ -41,7 +41,7 @@ module image_rom (
 	clock,
 	q);
 
-	input	[5:0]  address;
+	input	[9:0]  address;
 	input	  clock;
 	output	[7:0]  q;
 `ifndef ALTERA_RESERVED_QIS
@@ -87,11 +87,11 @@ module image_rom (
 		altsyncram_component.intended_device_family = "Cyclone V",
 		altsyncram_component.lpm_hint = "ENABLE_RUNTIME_MOD=NO",
 		altsyncram_component.lpm_type = "altsyncram",
-		altsyncram_component.numwords_a = 64,
+		altsyncram_component.numwords_a = 1024,
 		altsyncram_component.operation_mode = "ROM",
 		altsyncram_component.outdata_aclr_a = "NONE",
 		altsyncram_component.outdata_reg_a = "UNREGISTERED",
-		altsyncram_component.widthad_a = 6,
+		altsyncram_component.widthad_a = 10,
 		altsyncram_component.width_a = 8,
 		altsyncram_component.width_byteena_a = 1;
 
