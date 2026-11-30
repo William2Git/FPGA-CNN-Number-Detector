@@ -6,6 +6,7 @@ module top(SW, LEDR, HEX0, KEY, CLOCK_50);
 	// NEXT STEP SELF NOTE: swith control with mux to determine which image ROM we want to access
 	
 	
+	
 	//KEY[0] is used for reset
 	input [0:0]KEY;
 	//store all image pixels, to use whenever
@@ -56,14 +57,10 @@ module top(SW, LEDR, HEX0, KEY, CLOCK_50);
 	end
 	
 	
-	//FSM to control if which stage of calculation we are in
-	
+	// CONVOLUTION //
 	
 	//instantiate convolution module with image values
 	//output 6x6 feature map
-	
-	
-	//will figure out FSM later; we can have one big convolution state, one big pooling state, etc
 	
 	//Combinational circuit
 	reg enable = 1'b0;
@@ -130,9 +127,32 @@ module top(SW, LEDR, HEX0, KEY, CLOCK_50);
 		else enable <= 1'b0;
 	end
 	
-	
+	// MAX POOLING 
 	//instantiate max pooling module with 6x6 feature map
 	//output 3x3 feature map
+	
+	wire [143:0] pool1_3x3, pool2_3x3, pool3_3x3, pool4_3x3;
+	maxpool mpool1(
+		.featureMap(map1_6x6),
+		.out3x3(pool1_3x3)
+	);
+	maxpool mpool2(
+		.featureMap(map2_6x6),
+		.out3x3(pool2_3x3)
+	);
+	maxpool mpool3(
+		.featureMap(map3_6x6),
+		.out3x3(pool3_3x3)
+	);
+	maxpool mpool4(
+		.featureMap(map4_6x6),
+		.out3x3(pool4_3x3)
+	);
+	
+	//FLATTENING
+	wire [575:0] flatten;
+	assign flatten = {pool4_3x3, pool3_3x3, pool2_3x3, pool1_3x3};
+	
 	
 	//instantiate fully connected module
 	
