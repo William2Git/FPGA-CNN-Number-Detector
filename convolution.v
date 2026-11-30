@@ -12,8 +12,9 @@ module convolution (image, baseweight_addr, enable, CLOCK_50, featureMap, finish
 	
 	reg [8:0] weight_addr; 
 	//only need 10 parameters (9 weights, 1 bias)
-   wire signed [15:0] weights_data;  
-
+	wire signed [15:0] weights_data;  
+   	reg [1:0] wait_counter;
+	localparam WAIT_CYCLES = 3;
    //instantiate Quartus ROM IP
 	//weights_rom is synchronous on-chip memory block, so it only reads weight_addr on posedge clock
 	//weights_data updates RIGHT AFTER the posedge
@@ -254,7 +255,7 @@ module convolution (image, baseweight_addr, enable, CLOCK_50, featureMap, finish
 	
 	//feature map is 36 x 16 bits, so 576 bit vector
 	//finished is a 36 bit 1 hot code
-	always@(posedge CLOCK_50) begin
+	/*always@(posedge CLOCK_50) begin
 		if(!enable || imageCounter <4'd12)begin
 			finished <= 36'd1;
 			row <= 3'd1;
@@ -273,6 +274,35 @@ module convolution (image, baseweight_addr, enable, CLOCK_50, featureMap, finish
 			end
 			finished <= {finished[34:0], 1'b0};
 		end
-	end
+	end*/
+	always @(posedge CLOCK_50) begin
 
+    if (!enable || imageCounter < 4'd12) begin
+
+        finished <= 36'd1;
+        row <= 3'd1;
+        col <= 3'd1;
+        wait_counter <= 0;
+
+    end
+    else if (finished != 36'd0) begin
+        if (wait_counter == WAIT_CYCLES - 1) begin
+            featureMap[
+                16*(6*(row-3'd1)+col-3'd1) +: 16
+            ] <= relu_out;
+            if (col == 3'd6) begin
+                col <= 3'd1;
+                row <= row + 3'd1;
+            end
+            else begin
+                col <= col + 3'd1;
+            end
+            finished <= {finished[34:0], 1'b0};
+            wait_counter <= 0;
+        end
+        else begin
+            wait_counter <= wait_counter + 1;
+        end
+    end
+end
 endmodule

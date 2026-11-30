@@ -167,7 +167,20 @@ module top(SW, LEDR, HEX0, KEY, CLOCK_50);
 	wire [3:0] prediction;
 	wire [399:0] fc_scores;
 
-	assign fc_enable = (conv_counter == 4);
+	reg [2:0] pool_wait_counter;
+//now fc_enable at 6 not 4, extra time to stable
+always @(posedge CLOCK_50) begin
+    if (!KEY[0])
+        pool_wait_counter <= 0;
+
+    else if (conv_counter != 3'd4)
+        pool_wait_counter <= 0;
+
+    else if (pool_wait_counter < 3'd6)
+        pool_wait_counter <= pool_wait_counter + 1'b1;
+end
+
+assign fc_enable = (conv_counter == 3'd4) && (pool_wait_counter == 3'd6);
 	fc fc1(.CLOCK_50(CLOCK_50),
 			.reset_n(KEY[0]),
 			.enable(fc_enable),

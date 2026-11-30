@@ -15,7 +15,8 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
                DONE = 4;
 
     reg [2:0] state;
-
+    reg [1:0] wait_counter;
+    localparam WAIT_CYCLES = 3;
 //1. Extract weights and rom
 
     reg [8:0] load_counter;
@@ -134,6 +135,7 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
     begin
         if (!reset_n)
         begin
+            wait_counter <= 0;
             state <= LOAD;
             load_counter <= 0;
             weights_ready <= 0;
@@ -171,6 +173,7 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
                 begin
                     if (enable)
                     begin
+                        wait_counter <= 0;
                         features <= flattened;
                         digit <= 0;
                         finished <= 0;
@@ -180,19 +183,35 @@ module fc(CLOCK_50, reset_n, enable, flattened, prediction, finished, weights_re
 
                 CALC:
                 begin
-                    // Save complete score for current digit.
-                    scores[digit] <= final_sum;
-                    if (digit == 9)
-                        state <= COMPARE;
+                    if (wait_counter == WAIT_CYCLES - 1)
+                    begin
+                        // Save complete score for current digit.
+                        //realized computation not done in 1 cycle so set wait_counter of 3 clockcycles
+                        scores[digit] <= final_sum;
+                        wait_counter <= 0;
+                        if (digit == 9)
+                            state <= COMPARE;
+                        else
+                            digit <= digit + 1;
+                    end
                     else
-                        digit <= digit + 1;
+                    begin
+                        wait_counter <= wait_counter + 1;
+                    end
                 end
 
                 COMPARE:
                 begin
-                    prediction <= best_digit;
-                    finished <= 1;
-                    state <= DONE;
+                    if (wait_counter == WAIT_CYCLES - 1)
+                        begin
+                        prediction <= best_digit;
+                        finished <= 1;
+                        state <= DONE;
+                        end
+                    else
+                        begin
+                            wait_counter <= wait_counter + 1;
+                        end
                 end
 
                 DONE:
