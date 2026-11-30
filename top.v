@@ -3,17 +3,18 @@ module top(SW, LEDR, HEX0, KEY, CLOCK_50);
 	output [9:0] LEDR;
 	output [6:0] HEX0;
 	input CLOCK_50;
-	// NEXT STEP SELF NOTE: swith control with mux to determine which image ROM we want to access
 	
-	
+	//switch control which image in the image ROM we want to access
+	wire [9:0] baseImg_addr;
+	assign baseImg_addr = SW[9:0];
 	
 	//KEY[0] is used for reset
 	input [0:0]KEY;
 	//store all image pixels, to use whenever
 	reg [1023:0] image;
 	
-	// 0 to 63, address of pixel we want to get the value of
-	wire [5:0] img_addr;
+	// 16 bit address because 5 bits to count, upper 10 bits as multiple of 64
+	wire [15:0] img_addr;
 	// VALUE OF ONE PIXEL
 	// 8-bit pixel value (0 to 255) from image_rom, represented by two HEXADECIMAL in image.mif
 	wire [7:0] rom_pixel;
@@ -35,7 +36,11 @@ module top(SW, LEDR, HEX0, KEY, CLOCK_50);
 	
 	//image address depends on counter
 	//everytime counter changes, we call different address, stored into pixel_q8_8
-	assign img_addr = img_counter[5:0]; //only goes up to 63
+	//baseImg_addr effects which image we select
+	//this works b/c 64 is 1 at the 7th bit (bit[6]), 
+	assign img_addr = {baseImg_addr, img_counter[5:0]}; 
+	assign LEDR[9:0] = SW[9:0];
+	
 	always @ (posedge CLOCK_50)begin
 		if(~KEY[0]) img_counter <= 7'd0;
 		//count to 65, because we data only appears at output on the next clock edge
@@ -172,23 +177,23 @@ module top(SW, LEDR, HEX0, KEY, CLOCK_50);
 			.weights_ready(fc_weights_ready),
 			.scores_out(fc_scores));
 
-reg [6:0] hex_digit;
-always @(*) begin
-    case (prediction)
-        0: hex_digit = 7'b1000000;
-        1: hex_digit = 7'b1111001;
-        2: hex_digit = 7'b0100100;
-        3: hex_digit = 7'b0110000;
-        4: hex_digit = 7'b0011001;
-        5: hex_digit = 7'b0010010;
-        6: hex_digit = 7'b0000010;
-        7: hex_digit = 7'b1111000;
-        8: hex_digit = 7'b0000000;
-        9: hex_digit = 7'b0010000;
-        default: hex_digit = 7'b1111111;
-    endcase
-end
+	reg [6:0] hex_digit;
+	always @(*) begin
+		 case (prediction)
+			  0: hex_digit = 7'b1000000;
+			  1: hex_digit = 7'b1111001;
+			  2: hex_digit = 7'b0100100;
+			  3: hex_digit = 7'b0110000;
+			  4: hex_digit = 7'b0011001;
+			  5: hex_digit = 7'b0010010;
+			  6: hex_digit = 7'b0000010;
+			  7: hex_digit = 7'b1111000;
+			  8: hex_digit = 7'b0000000;
+			  9: hex_digit = 7'b0010000;
+			  default: hex_digit = 7'b1111111;
+		 endcase
+	end
 
-assign HEX0 = (KEY[0] && fc_finished) ? hex_digit : 7'b1111111;
+	assign HEX0 = (KEY[0] && fc_finished) ? hex_digit : 7'b1111111;
 
 endmodule
