@@ -1,9 +1,19 @@
-module top(SW, LEDR, HEX0, KEY, CLOCK_50);
+module top(SW, LEDR, HEX0, KEY, CLOCK_50, 
+	VGA_R, VGA_G, VGA_B, VGA_HS, VGA_VS, VGA_BLANK_N, VGA_SYNC_N, VGA_CLK);
 	input [9:0] SW;
 	output [9:0] LEDR;
 	output [6:0] HEX0;
 	input CLOCK_50;
 	
+	output [7:0] VGA_R;
+	output [7:0] VGA_G;
+	output [7:0] VGA_B;
+	output VGA_HS;
+	output VGA_VS;
+	output VGA_BLANK_N;
+	output VGA_SYNC_N;
+	output VGA_CLK;
+
 	//switch control which image in the image ROM we want to access
 	wire [9:0] baseImg_addr;
 	assign baseImg_addr = SW[9:0];
@@ -60,8 +70,7 @@ module top(SW, LEDR, HEX0, KEY, CLOCK_50);
 			//once counter reaches 65, we know the output is stored
 		end
 	end
-	
-	
+		
 	// CONVOLUTION //
 	
 	//instantiate convolution module with image values
@@ -208,5 +217,108 @@ assign fc_enable = (conv_counter == 3'd4) && (pool_wait_counter == 3'd6);
 	end
 
 	assign HEX0 = (KEY[0] && fc_finished) ? hex_digit : 7'b1111111;
+
+	//instantiate vga to draw the input image and the output guess
+	
+	//check if image counter is = 65 to start drawing input
+	//check fc_finished to start drawing output
+	// ROM storing 8x8 digit templates (WIDTH=8, DEPTH=1024, initialized with vga/guesses.mif)
+	wire [9:0] guess_rom_addr;
+	wire [7:0] guess_rom_pixel;
+
+	guesses_rom u_guesses_rom (
+	  .address (guess_rom_addr),
+	  .clock   (CLOCK_50),
+	  .q       (guess_rom_pixel)
+	);
+
+	//counters for input box (1024 pixels) and output box (1024 pixels + 1 ROM cycle)
+	//1024 pixels because we draw 32x32 square, which is 8x8 scaled by 4
+	reg [10:0] in_draw_cnt;
+	reg [10:0] out_draw_cnt;
+
+	//drawing input is one after image is loaded and when input image is not done drawing
+	wire drawing_input  = (img_counter == 7'd65) && (in_draw_cnt < 11'd1024);
+	//drawing output is one after input image is done drawing and fc is done
+	wire drawing_output = (in_draw_cnt == 11'd1024) && fc_finished && (out_draw_cnt <= 11'd1024);
+
+	always @(posedge CLOCK_50) begin
+	  if (!KEY[0]) begin
+			in_draw_cnt  <= 11'd0;
+			out_draw_cnt <= 11'd0;
+	  end
+	  else if (drawing_input) begin
+			in_draw_cnt <= in_draw_cnt + 11'd1;
+	  end
+	  else if (drawing_output) begin
+			out_draw_cnt <= out_draw_cnt + 11'd1;
+	  end
+	end
+
+	//input Box Coordinate & Color Lookup (reads directly from reg [1023:0] image)
+	wire [4:0] in_dx = in_draw_cnt[4:0]; //we only need to move 32 in x direction
+	wire [4:0] in_dy = in_draw_cnt[9:5]; //we only need to move 32 in y direction
+	wire [5:0] in_pixel_idx = {in_dy[4:2], in_dx[4:2]};//direct index in 8x8 image // (dy/4)*8 + (dx/4)
+	wire [15:0] in_pixel_q8_8 = image[in_pixel_idx*16 +: 16]; 
+	wire [2:0] in_gray3 = in_pixel_q8_8[7:5];//first 3 bits of each 8x8 pixel
+
+	//output Guess Box Coordinate & Color Lookup (1-cycle ROM latency alignment)
+	wire [10:0] out_prev_cnt = out_draw_cnt - 11'd1;
+	wire [4:0] out_dx = out_prev_cnt[4:0]; //we only need 32 in x direction 
+	wire [4:0] out_dy = out_prev_cnt[9:5]; //we only need 32 in y direction
+	assign guess_rom_addr = {prediction, out_draw_cnt[9:7], out_draw_cnt[4:2]};
+	wire [2:0]  out_gray3 = guess_rom_pixel[7:5];
+
+	//mux into vga_adapter
+	reg [7:0] vga_x;
+	reg [6:0] vga_y;
+	reg [8:0] vga_color;
+	reg vga_write;
+
+	always @(*) begin
+	  if (drawing_input) begin
+			//input drawing x from 24 to 55 
+			vga_x = 8'd24 + {3'b0, in_dx};
+			//input drawing y from 48 to 79
+			vga_y = 7'd48 + {2'b0, in_dy};
+			vga_color = {in_gray3, in_gray3, in_gray3};
+			vga_write = 1'b1;
+	  end
+	  else if (drawing_output && (out_draw_cnt > 11'd0)) begin
+			//output drawing x from 104 to 135
+			vga_x = 8'd104 + {3'b0, out_dx};
+			//output drawing y from 48 to 79
+			vga_y = 7'd48  + {2'b0, out_dy};
+			vga_color = {out_gray3, out_gray3, out_gray3};
+			vga_write = 1'b1;
+	  end
+	  else begin
+			vga_x = 8'd0;
+			vga_y = 7'd0;
+			vga_color = 9'd0;
+			vga_write = 1'b0;
+	  end
+	end
+
+	
+	vga_adapter VGA (
+	  .resetn (KEY[0]),
+	  .clock (CLOCK_50),
+	  .color (vga_color),
+	  .x (vga_x),
+	  .y (vga_y),
+	  .write (vga_write),
+	  .VGA_R (VGA_R),
+	  .VGA_G (VGA_G),
+	  .VGA_B (VGA_B),
+	  .VGA_HS (VGA_HS),
+	  .VGA_VS (VGA_VS),
+	  .VGA_BLANK_N (VGA_BLANK_N),
+	  .VGA_SYNC_N (VGA_SYNC_N),
+	  .VGA_CLK (VGA_CLK)
+	);
+	defparam VGA.RESOLUTION = "160x120";
+	defparam VGA.COLOR_DEPTH = 9;
+	defparam VGA.BACKGROUND_IMAGE = "vga/background.mif";
 
 endmodule

@@ -1,0 +1,19 @@
+
+
+C:/intelFPGA_lite/CNNFPGA_NumberDetection/vga/vga_pll.v
+
+Dec 01 10PM:32:34>: Error in CNX file format.
+
+Error messages are listed in file
+C:/intelFPGA_lite/CNNFPGA_NumberDetection/vga/vga_pll.cnxerr.
+
+Can't create the custom megafunction variation file(s)
+
+C:/intelFPGA_lite/CNNFPGA_NumberDetection/vga/vga_pll.v
+
+Dec 01 10PM:33:08>: Error in CNX file format.
+
+Error messages are listed in file
+C:/intelFPGA_lite/CNNFPGA_NumberDetection/vga/vga_pll.cnxerr.
+
+Can't create the custom megafunction variation file(s)
