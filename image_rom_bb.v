@@ -36,7 +36,7 @@ module image_rom (
 	clock,
 	q);
 
-	input	[14:0]  address;
+	input	[11:0]  address;
 	input	  clock;
 	output	[7:0]  q;
 `ifndef ALTERA_RESERVED_QIS
